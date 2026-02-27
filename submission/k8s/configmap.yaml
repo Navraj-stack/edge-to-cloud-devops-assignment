@@ -5,3 +5,16 @@
 # Requirements:
 #   - Application configuration values (e.g., log level, Kafka broker, S3 bucket)
 #   - This ConfigMap should be referenced in your deployment.yaml
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inference-api-config
+  labels:
+    app: inference-api
+data:
+  LOG_LEVEL: "info"
+  MODEL_NAME: "default-model"
+  KAFKA_BOOTSTRAP_SERVERS: "msk-bootstrap.kafka:9092"
+  SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/123456789012/inference-results"
+  S3_BUCKET_NAME: "edge-video-chunks"

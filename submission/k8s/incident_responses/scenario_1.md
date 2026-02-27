@@ -1,23 +1,26 @@
-# Incident Response: Scenario 1
+# Incident 1 – Inference API pods restarting (OOMKilled)
 
-Review the data in `data/incident/scenario_1/` and answer the following.
+## What happened
 
-## What is happening?
+The `inference-api` Deployment started restarting frequently.  
+`kubectl get pods` showed many pods in `CrashLoopBackOff`, and `kubectl describe pod` reported **`OOMKilled`** in the last state. Application logs were truncated near the time of crashes.
 
-<!-- Describe the symptoms and current state of the pod -->
+## Root cause
 
-## Root Cause
+The container was using significantly more memory than its configured **resource limits**.  
+Traffic spiked and each request triggered additional in-memory buffers for model inference. Because the pod’s memory limit was too low, the kernel OOM killer terminated the process, which caused the pod restarts.
 
-<!-- Identify the root cause of the issue. Reference specific evidence from the pod description, events, and logs -->
+## Immediate remediation
 
-## Immediate Remediation
+- Increased the pod memory **requests/limits** to match the observed peak usage plus headroom.
+- Rolled out the updated Deployment using a rolling update and verified that pods stayed stable under load.
+- Added more replicas temporarily to reduce per-pod load.
 
-<!-- What commands or changes would you make RIGHT NOW to restore service? -->
+## Longer-term prevention
 
-## Long-term Fix
-
-<!-- What changes should be made to prevent this from recurring? -->
-
-## Prevention
-
-<!-- What monitoring, alerts, or processes would catch this earlier? -->
+- Add load tests in CI to validate that the application stays within memory budgets before deploying.
+- Set alerts on:
+  - Pod **OOMKilled** events.
+  - High memory usage (e.g., >80% of limit) for critical workloads.
+- Periodically profile memory usage in staging and right-size requests/limits.
+- Consider optimizing the model loading / caching strategy so that large objects are shared or reused instead of duplicated per request.

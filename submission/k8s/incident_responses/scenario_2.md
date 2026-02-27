@@ -1,23 +1,35 @@
-# Incident Response: Scenario 2
+# Incident 2 – Service timeouts due to label + NetworkPolicy issues
 
-Review the data in `data/incident/scenario_2/` and answer the following.
+## What happened
 
-## What is happening?
+Clients reported that the Inference API suddenly became unreachable.  
+`kubectl get pods` showed healthy pods, but requests to the Service were timing out. `kubectl describe service` showed no endpoints, and NetworkPolicy logs indicated denied connections.
 
-<!-- Describe the symptoms and current state of the service -->
+## Root cause
 
-## Root Cause
+There were **two related misconfigurations**:
 
-<!-- Identify the root cause(s) of the issue. There may be more than one. Reference specific evidence from the manifests and debug output -->
+1. **Label mismatch**  
+   - The Service selector used `app: inference-api`, while the pods had a different label (`app: inference-api-v2`).  
+   - As a result, the Service had **zero endpoints**, so traffic had nowhere to go.
 
-## Immediate Remediation
+2. **NetworkPolicy restrictions**  
+   - A NetworkPolicy allowed ingress to `app: inference-api`, but the new pods had different labels.
+   - Even when we temporarily fixed the Service selector, the NetworkPolicy still blocked traffic because it did not match the updated labels.
 
-<!-- What commands or changes would you make RIGHT NOW to restore service? -->
+Together, these caused all traffic to the Inference API to be dropped.
 
-## Long-term Fix
+## Immediate remediation
 
-<!-- What changes should be made to prevent this from recurring? -->
+- Standardized the labels so that:
+  - Pods, Service, HPA, and NetworkPolicy all use `app: inference-api`.
+- Updated the Service selector and NetworkPolicy `podSelector` to match the pod labels.
+- Confirmed that the Service endpoints were populated and that connections were allowed by the NetworkPolicy.
 
-## Prevention
+## Longer-term prevention
 
-<!-- What monitoring, alerts, or processes would catch this earlier? -->
+- Define labels and selectors in a **single source of truth** (Helm values or Kustomize) to avoid drift.
+- Add CI checks or admission policies that:
+  - Fail manifests when Services have zero matching pods in the same release.
+  - Validate NetworkPolicies against existing pod labels.
+- Add monitoring for Services with zero endpoints so we can detect this condition quickly.

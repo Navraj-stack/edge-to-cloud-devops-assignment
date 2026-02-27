@@ -6,3 +6,19 @@
 #   - ClusterIP type
 #   - Selector matches the deployment labels
 #   - Appropriate port configuration
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-api
+  labels:
+    app: inference-api
+spec:
+  type: ClusterIP
+  selector:
+    app: inference-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP

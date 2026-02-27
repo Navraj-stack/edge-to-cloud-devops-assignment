@@ -6,3 +6,24 @@
 #   - Min and max replica counts
 #   - CPU and/or memory metrics with target utilization
 #   - Consider: what scaling behavior makes sense for a video processing workload?
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: inference-api
+  labels:
+    app: inference-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: inference-api
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

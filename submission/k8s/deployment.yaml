@@ -14,30 +14,75 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: video-processor
-  namespace: video-analytics
+  name: inference-api
   labels:
-    app: video-processor
+    app: inference-api
 spec:
   replicas: 3
   selector:
     matchLabels:
-      app: video-processor
+      app: inference-api
   template:
     metadata:
       labels:
-        app: video-processor
+        app: inference-api
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 2000
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - inference-api
+              topologyKey: "kubernetes.io/hostname"
       containers:
-      - name: video-processor
-        image: # TODO: Set image with a specific tag (not :latest)
-        ports:
-        - containerPort: 8080
-          name: http
-        # TODO: Add resource requests and limits
-        # TODO: Add liveness probe
-        # TODO: Add readiness probe
-        # TODO: Add security context
-        # TODO: Add environment variables (reference ConfigMap)
-      # TODO: Add pod-level security context
-      # TODO: Add anti-affinity or topology spread constraints
+        - name: inference-api
+          image: "123456789012.dkr.ecr.us-east-1.amazonaws.com/inference-api:v1.0.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          envFrom:
+            - configMapRef:
+                name: inference-api-config
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            timeoutSeconds: 2
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 10
+            timeoutSeconds: 1
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
